@@ -6,6 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
@@ -27,10 +28,7 @@ body{
   color:#ffb6f9;
 }
 
-h2{
-  text-align:center;
-  margin-bottom:25px;
-}
+h2{text-align:center;margin-bottom:25px;}
 
 .card{
   background:rgba(255,255,255,0.05);
@@ -61,10 +59,7 @@ button{
   transition:0.2s;
 }
 
-button:hover{
-  transform:scale(1.05);
-  opacity:0.9;
-}
+button:hover{transform:scale(1.05);opacity:0.9;}
 
 canvas{
   background:#ffffff10;
@@ -95,10 +90,7 @@ td{
 .up{color:#4dffb8;font-weight:bold;}
 .down{color:#ff6b6b;font-weight:bold;}
 .flat{color:#ccc;}
-
-.latest{
-  background:#ffffff25 !important;
-}
+.latest{background:#ffffff25 !important;}
 
 #chartSection{display:none;}
 .adminOnly{display:none;}
@@ -107,7 +99,6 @@ td{
 <body>
 
 <div class="creator">✨ 제작자 : 마녀CANDLE ✨</div>
-
 <h2>📈 템 시세 시스템</h2>
 
 <div class="card">
@@ -138,14 +129,13 @@ td{
 <p id="basePriceText"></p>
 
 <div class="adminOnly">
-<input type="date" id="date">
 <input type="number" step="0.01" id="price" placeholder="시세 입력">
 <button onclick="addPrice()">시세 추가</button>
 </div>
 
 <canvas id="chart"></canvas>
 
-<h3 style="margin-top:30px;">📋 시세 기록표</h3>
+<h3 style="margin-top:30px;">📋 시세 기록표 (최신 위)</h3>
 
 <table>
 <thead>
@@ -164,16 +154,13 @@ td{
 
 <script>
 
-// 기존 JS 로직 그대로 유지
-// (여기에 네가 쓰던 JS 코드 그대로 붙이면 됨)
-
 // 🔐 계정
 const ACCOUNTS={
   admin:{password:"candle0627!!",role:"admin"},
   user:{password:"0627!!",role:"user"}
 };
 
-const BASE_DATE="2026-03-10";
+const BASE_DATE="2026-03-10 00:00:00";
 
 const BASE_PRICES={
   "부품A":0,
@@ -188,7 +175,6 @@ const BASE_PRICES={
 };
 
 const items=Object.keys(BASE_PRICES);
-
 let storage=JSON.parse(localStorage.getItem("marketData"))||{};
 let currentRole=null;
 
@@ -241,21 +227,16 @@ function groupData(data,mode){
   if(mode==="daily") return data;
 
   const grouped={};
-
   data.forEach(d=>{
-    const date=new Date(d.date);
+    const date=new Date(d.date.replace(" ","T"));
     let key;
-
     if(mode==="weekly"){
       const first=new Date(date.getFullYear(),0,1);
       const week=Math.ceil((((date-first)/86400000)+first.getDay()+1)/7);
       key=date.getFullYear()+"-W"+week;
     }
-    if(mode==="monthly")
-      key=date.getFullYear()+"-"+(date.getMonth()+1);
-    if(mode==="yearly")
-      key=date.getFullYear();
-
+    if(mode==="monthly") key=date.getFullYear()+"-"+(date.getMonth()+1);
+    if(mode==="yearly") key=date.getFullYear();
     grouped[key]=d;
   });
 
@@ -268,14 +249,13 @@ function loadChart(){
 
   let data=[...storage[item]];
 
-  // 🔥 기준가 없으면 자동 삽입
   if(!data.find(d=>d.date===BASE_DATE)){
     data.push({date:BASE_DATE,price:BASE_PRICES[item]});
     storage[item]=data;
     localStorage.setItem("marketData",JSON.stringify(storage));
   }
 
-  data.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  data.sort((a,b)=>new Date(a.date.replace(" ","T")) - new Date(b.date.replace(" ","T")));
 
   const basePrice=Number(BASE_PRICES[item]);
   basePriceText.innerText="3/10 기준가: "+basePrice;
@@ -298,8 +278,7 @@ function loadChart(){
 }
 
 function updateTable(data,basePrice){
-  // 🔥 최신 위로 내림차순
-  data=[...data].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  data=[...data].sort((a,b)=>new Date(b.date.replace(" ","T")) - new Date(a.date.replace(" ","T")));
   dataTable.innerHTML="";
 
   data.forEach((d,i)=>{
@@ -329,16 +308,21 @@ function addPrice(){
     alert("관리자만 가능");
     return;
   }
+
   const item=itemSelect.value;
-  const date=document.getElementById("date").value;
   const price=document.getElementById("price").value;
+  if(!price){alert("가격 입력");return;}
 
-  if(!date||!price){
-    alert("날짜랑 가격 입력");
-    return;
-  }
+  const now=new Date();
+  const dateString=
+    now.getFullYear()+"-"+
+    String(now.getMonth()+1).padStart(2,'0')+"-"+
+    String(now.getDate()).padStart(2,'0')+" "+
+    String(now.getHours()).padStart(2,'0')+":"+
+    String(now.getMinutes()).padStart(2,'0')+":"+
+    String(now.getSeconds()).padStart(2,'0');
 
-  storage[item].push({date,price});
+  storage[item].push({date:dateString,price});
   localStorage.setItem("marketData",JSON.stringify(storage));
   loadChart();
 }
@@ -353,7 +337,6 @@ window.onload=function(){
     showApp();
   }
 };
-
 </script>
 
 </body>
