@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>템 시세 시스템</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700&display=swap');
+
+body{
+  background:linear-gradient(135deg,#1b1b2f,#162447);
+  color:white;
+  font-family:'Pretendard',sans-serif;
+  padding:30px;
+  margin:0;
+}
+
+.creator{
+  text-align:center;
+  font-size:18px;
+  font-weight:600;
+  margin-bottom:15px;
+  color:#ffb6f9;
+}
+
+h2{
+  text-align:center;
+  margin-bottom:25px;
+}
+
+.card{
+  background:rgba(255,255,255,0.05);
+  backdrop-filter:blur(12px);
+  padding:25px;
+  border-radius:25px;
+  box-shadow:0 10px 30px rgba(0,0,0,0.4);
+}
+
+input,button,select{
+  padding:10px 14px;
+  border-radius:20px;
+  border:none;
+  margin:6px;
+  font-size:14px;
+}
+
+input,select{
+  background:#ffffff15;
+  color:white;
+}
+
+button{
+  background:linear-gradient(45deg,#ff8ad6,#8ab6ff);
+  color:white;
+  font-weight:600;
+  cursor:pointer;
+  transition:0.2s;
+}
+
+button:hover{
+  transform:scale(1.05);
+  opacity:0.9;
+}
+
+canvas{
+  background:#ffffff10;
+  border-radius:20px;
+  padding:10px;
+  margin-top:20px;
+}
+
+table{
+  width:100%;
+  border-collapse:separate;
+  border-spacing:0 8px;
+  margin-top:20px;
+}
+
+th{
+  background:#ffffff20;
+  padding:10px;
+  border-radius:12px;
+}
+
+td{
+  background:#ffffff10;
+  padding:10px;
+  border-radius:12px;
+}
+
+.up{color:#4dffb8;font-weight:bold;}
+.down{color:#ff6b6b;font-weight:bold;}
+.flat{color:#ccc;}
+
+.latest{
+  background:#ffffff25 !important;
+}
+
+#chartSection{display:none;}
+.adminOnly{display:none;}
+</style>
+</head>
+<body>
+
+<div class="creator">✨ 제작자 : 마녀CANDLE ✨</div>
+
+<h2>📈 템 시세 시스템</h2>
+
+<div class="card">
+
+<div id="loginBox" style="text-align:center;">
+<input type="text" id="username" placeholder="아이디">
+<input type="password" id="password" placeholder="비밀번호">
+<button onclick="login()">로그인</button>
+</div>
+
+<div id="chartSection">
+
+<div style="text-align:right;">
+<button onclick="logout()">로그아웃</button>
+</div>
+
+<p id="roleText"></p>
+
+<select id="itemSelect"></select>
+
+<select id="viewMode">
+<option value="daily">일별</option>
+<option value="weekly">주별</option>
+<option value="monthly">월별</option>
+<option value="yearly">연별</option>
+</select>
+
+<p id="basePriceText"></p>
+
+<div class="adminOnly">
+<input type="date" id="date">
+<input type="number" step="0.01" id="price" placeholder="시세 입력">
+<button onclick="addPrice()">시세 추가</button>
+</div>
+
+<canvas id="chart"></canvas>
+
+<h3 style="margin-top:30px;">📋 시세 기록표</h3>
+
+<table>
+<thead>
+<tr>
+<th>날짜</th>
+<th>가격</th>
+<th>기준대비</th>
+<th>등락률</th>
+</tr>
+</thead>
+<tbody id="dataTable"></tbody>
+</table>
+
+</div>
+</div>
+
+<script>
+
+// 기존 JS 로직 그대로 유지
+// (여기에 네가 쓰던 JS 코드 그대로 붙이면 됨)
+
+// 🔐 계정
+const ACCOUNTS={
+  admin:{password:"candle0627!!",role:"admin"},
+  user:{password:"0627!!",role:"user"}
+};
+
+const BASE_DATE="2026-03-10";
+
+const BASE_PRICES={
+  "부품A":0,
+  "부품B":2.0,
+  "번개":13,
+  "도끼":4,
+  "보름":0.15,
+  "송편":0.09,
+  "한우":0.5,
+  "마초":0.08,
+  "미고":0.07
+};
+
+const items=Object.keys(BASE_PRICES);
+
+let storage=JSON.parse(localStorage.getItem("marketData"))||{};
+let currentRole=null;
+
+const itemSelect=document.getElementById("itemSelect");
+const viewMode=document.getElementById("viewMode");
+const dataTable=document.getElementById("dataTable");
+const basePriceText=document.getElementById("basePriceText");
+
+items.forEach(i=>{
+  if(!storage[i]) storage[i]=[];
+  let opt=document.createElement("option");
+  opt.value=i;
+  opt.text=i;
+  itemSelect.appendChild(opt);
+});
+
+localStorage.setItem("marketData",JSON.stringify(storage));
+
+let chart=new Chart(document.getElementById("chart"),{
+  type:'line',
+  data:{labels:[],datasets:[{label:'',data:[],borderWidth:2,tension:0.2}]},
+  options:{responsive:true}
+});
+
+function login(){
+  const u=username.value;
+  const p=password.value;
+  if(ACCOUNTS[u]&&ACCOUNTS[u].password===p){
+    localStorage.setItem("loginUser",u);
+    currentRole=ACCOUNTS[u].role;
+    showApp();
+  }else alert("로그인 실패");
+}
+
+function logout(){
+  localStorage.removeItem("loginUser");
+  location.reload();
+}
+
+function showApp(){
+  loginBox.style.display="none";
+  chartSection.style.display="block";
+  roleText.innerText="권한: "+currentRole;
+  if(currentRole==="admin")
+    document.querySelector(".adminOnly").style.display="block";
+  loadChart();
+}
+
+function groupData(data,mode){
+  if(mode==="daily") return data;
+
+  const grouped={};
+
+  data.forEach(d=>{
+    const date=new Date(d.date);
+    let key;
+
+    if(mode==="weekly"){
+      const first=new Date(date.getFullYear(),0,1);
+      const week=Math.ceil((((date-first)/86400000)+first.getDay()+1)/7);
+      key=date.getFullYear()+"-W"+week;
+    }
+    if(mode==="monthly")
+      key=date.getFullYear()+"-"+(date.getMonth()+1);
+    if(mode==="yearly")
+      key=date.getFullYear();
+
+    grouped[key]=d;
+  });
+
+  return Object.entries(grouped).map(([k,v])=>({date:k,price:v.price}));
+}
+
+function loadChart(){
+  const item=itemSelect.value;
+  const mode=viewMode.value;
+
+  let data=[...storage[item]];
+
+  // 🔥 기준가 없으면 자동 삽입
+  if(!data.find(d=>d.date===BASE_DATE)){
+    data.push({date:BASE_DATE,price:BASE_PRICES[item]});
+    storage[item]=data;
+    localStorage.setItem("marketData",JSON.stringify(storage));
+  }
+
+  data.sort((a,b)=>new Date(a.date)-new Date(b.date));
+
+  const basePrice=Number(BASE_PRICES[item]);
+  basePriceText.innerText="3/10 기준가: "+basePrice;
+
+  let displayData=groupData(data,mode);
+
+  chart.data.labels=displayData.map(d=>d.date);
+  chart.data.datasets[0].data=displayData.map(d=>Number(d.price));
+  chart.data.datasets[0].label=item+" ("+mode+")";
+
+  if(displayData.length>1){
+    const last=displayData.at(-1).price;
+    const prev=displayData.at(-2).price;
+    chart.data.datasets[0].borderColor=
+      last>=prev?"#00ff88":"#ff4444";
+  }
+
+  chart.update();
+  updateTable(data,basePrice);
+}
+
+function updateTable(data,basePrice){
+  // 🔥 최신 위로 내림차순
+  data=[...data].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  dataTable.innerHTML="";
+
+  data.forEach((d,i)=>{
+    let change=Number(d.price)-basePrice;
+    let diff=(change>0?"+":"")+change.toFixed(2);
+    let percent=basePrice!==0
+      ?(change>0?"+":"")+((change/basePrice)*100).toFixed(2)+"%"
+      :"0%";
+
+    let className="flat";
+    if(change>0) className="up";
+    else if(change<0) className="down";
+
+    dataTable.innerHTML+=`
+      <tr class="${i===0?'latest':''}">
+        <td>${d.date}</td>
+        <td>${Number(d.price)}</td>
+        <td class="${className}">${diff}</td>
+        <td class="${className}">${percent}</td>
+      </tr>
+    `;
+  });
+}
+
+function addPrice(){
+  if(currentRole!=="admin"){
+    alert("관리자만 가능");
+    return;
+  }
+  const item=itemSelect.value;
+  const date=document.getElementById("date").value;
+  const price=document.getElementById("price").value;
+
+  if(!date||!price){
+    alert("날짜랑 가격 입력");
+    return;
+  }
+
+  storage[item].push({date,price});
+  localStorage.setItem("marketData",JSON.stringify(storage));
+  loadChart();
+}
+
+itemSelect.addEventListener("change",loadChart);
+viewMode.addEventListener("change",loadChart);
+
+window.onload=function(){
+  const saved=localStorage.getItem("loginUser");
+  if(saved&&ACCOUNTS[saved]){
+    currentRole=ACCOUNTS[saved].role;
+    showApp();
+  }
+};
+
+</script>
+
+</body>
+</html>
